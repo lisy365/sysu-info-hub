@@ -22,6 +22,22 @@
    - 同时运行 `git status --short`，确认没有把 `.env`、数据库文件、虚拟环境或密钥提交进仓库。
    - 不得擅自 force-push、history rewrite 或删除远程分支。
 
+## Git 工作流
+
+功能开发和缺陷修复一律走分支 + PR，**禁止直接向 `main` push**。
+
+1. **从最新的 `main` 切分支**：`git switch main && git pull && git switch -c feat/<简短描述>`。
+   - 新功能用 `feat/<简短描述>`，缺陷修复用 `fix/<简短描述>`。
+   - 描述用小写短横线英文，例如 `feat/ingest-sync-api`、`fix/sync-boundary`。
+2. **一个分支只做一件事**：做到可运行的最小变更；不要把未完成的模块或无关改动混进同一个 PR。
+3. **提交前必须跑测试**（见纪律第 1 条）。测试失败不得 commit，也不得 push。
+4. **commit message 遵循 Conventional Commits**：`feat:`、`fix:`、`chore:`、`docs:` 等，例如
+   `feat: add per-client article state sync`、`docs: document branch workflow`。
+   - 一个 PR 内可以有多个 commit（例如先 `feat:` 再加 `docs:`），但每个 commit 都要能独立说明意图。
+5. **push 后创建 PR，等 GitHub 上 review 合并**：不要直接推 `main`。
+   - 同样禁止 force-push、history rewrite 和删除远程分支（见纪律第 5 条）。
+6. **接口或行为变更必须同步更新文档**：根目录 `README.md`、`agent/README.md`，以及需要时的 `.env.example`。
+
 ## 工程约定
 
 - 云端代码位于 `cloud/src/app/`，按领域组织；领域内使用 `router.py`、`schemas.py`、`models.py`、`service.py` 分层。
