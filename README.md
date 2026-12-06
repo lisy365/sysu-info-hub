@@ -21,6 +21,7 @@
 │   │   ├── db/               # async engine/session、UTC 类型
 │   │   └── main.py
 │   ├── tests/
+│   ├── deploy/               # 生产部署（systemd + venv + Nginx）
 │   ├── alembic.ini
 │   ├── pyproject.toml
 │   └── Dockerfile
@@ -71,6 +72,12 @@ docker compose up --build
 - PostgreSQL 数据存放在 `postgres_data` volume 中。
 - `cloud` 容器的 `DATABASE_URL` 由 compose 强制指向 `db` 服务，与本地 SQLite 配置互不影响。
 - 容器启动时先执行 `alembic upgrade head`，再启动 Uvicorn。
+
+## 生产部署（systemd + venv）
+
+裸机部署不走 Docker，用 systemd 托管 uvicorn + 本地 PostgreSQL + Nginx 反向代理。完整命令序列（含 Deploy Key / PAT 两种拉代码方式、`.env`、Alembic、验收清单与排错表）见 [cloud/deploy/README.md](cloud/deploy/README.md)，配套示例为 [nginx.conf](cloud/deploy/nginx.conf) 和 [sysu-info-hub.service](cloud/deploy/sysu-info-hub.service)。
+
+> 注意：生产 `.env` 必须放在**仓库根目录**（`/opt/sysu-info-hub/.env`），变量名是 `AGENT_API_KEYS` 和 `JWT_SECRET`，不是 `API_KEY` / `SECRET_KEY`。
 
 ## API 概览
 
