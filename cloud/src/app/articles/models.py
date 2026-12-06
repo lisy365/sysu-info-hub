@@ -3,8 +3,8 @@ from __future__ import annotations
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import Enum as SAEnum
-from sqlalchemy import Index, String, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, Enum as SAEnum, ForeignKey
+from sqlalchemy import Index, String, Text, UniqueConstraint, false, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.time import utc_now
@@ -74,4 +74,61 @@ class Article(Base):
         return (
             f"Article(id={self.id!r}, source_id={self.source_id!r}, "
             f"external_id={self.external_id!r})"
+        )
+
+
+class ArticleState(Base):
+    """Per-client read/starred state for one article.
+
+    Read and starred flags are deliberately *not* stored on ``articles``: one
+    article is shared by every client, while each client tracks its own state.
+    ``updated_at`` is what ``/sync/changes`` compares against, so a state change
+    propagates to the owning client without touching the article row.
+    """
+
+    __tablename__ = "article_states"
+    __table_args__ = (
+        UniqueConstraint(
+            "client_id",
+            "article_id",
+            name="uq_article_states_client_article",
+        ),
+        Index(
+            "ix_article_states_client_updated_at",
+            "client_id",
+            "updated_at",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    client_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    article_id: Mapped[int] = mapped_column(
+        ForeignKey("articles.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    is_read: Mapped[bool] = mapped_column(
+        Boolean(),
+        default=False,
+        server_default=false(),
+        nullable=False,
+    )
+    is_starred: Mapped[bool] = mapped_column(
+        Boolean(),
+        default=False,
+        server_default=false(),
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(),
+        default=utc_now,
+        onupdate=utc_now,
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    def __repr__(self) -> str:
+        return (
+            f"ArticleState(client_id={self.client_id!r}, "
+            f"article_id={self.article_id!r}, is_read={self.is_read!r}, "
+            f"is_starred={self.is_starred!r})"
         )
