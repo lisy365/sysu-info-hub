@@ -63,9 +63,15 @@ cd cloud
 cd cloud
 ..\.venv\Scripts\python.exe -m pytest
 
-# 另开一个终端启动 uvicorn（端口 8123）后：
+# 终端 A：启动一个本地服务（冒烟脚本默认打 8123）
+..\.venv\Scripts\uvicorn.exe app.main:app --port 8123 --app-dir src
+
+# 终端 B：跑 HTTP 级冒烟（注册设备→列表→已读/收藏→sources→sync→负路径）
 ..\.venv\Scripts\python.exe ..\scripts\e2e_smoke.py
 ```
+
+冒烟脚本支持 `HUB_BASE_URL` 与 `HUB_API_KEY` 环境变量，每次运行使用新的 `device_id`，
+因此可以在已有数据的库上重复执行；默认写入 `e2e-*` 开头的测试条目，**不要指向生产环境写入**。
 
 ## 安卓客户端（android/）
 
