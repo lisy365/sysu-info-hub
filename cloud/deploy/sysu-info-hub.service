@@ -62,8 +62,12 @@ PrivateDevices=true
 ProtectSystem=strict
 ReadWritePaths=/opt/sysu-info-hub
 
-# 应用不访问家目录
-ProtectHome=true
+# 应用不访问家目录，但**不能**用 true：
+# ProtectHome=true 会把 /home/<user> 挂成不可访问，asyncpg 在解析 DSN 时
+# 会 stat ~/.postgresql/postgresql.key，得到 EACCES 而非 ENOENT，
+# 导致每次建连抛 PermissionError（表现为所有查询 500）。
+# read-only 保留「不可写」的约束，同时让路径可见、stat 正常返回不存在。
+ProtectHome=read-only
 
 ProtectKernelTunables=true
 ProtectKernelModules=true
