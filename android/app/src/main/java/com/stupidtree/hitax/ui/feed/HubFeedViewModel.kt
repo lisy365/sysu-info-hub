@@ -51,6 +51,7 @@ class HubFeedViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refresh() {
         val current = _state.value ?: UiState()
+        val generation = beginRequest()
         _state.value = current.copy(
             loading = true,
             loadingMore = false,
@@ -59,9 +60,10 @@ class HubFeedViewModel(app: Application) : AndroidViewModel(app) {
             endReached = false,
         )
         offset = 0
-        loadCategories()
+        loadCategories(generation)
 
         repository.loadArticles(current.selectedCategory, 0, PAGE_SIZE) { list, error ->
+            if (isStale(generation)) return@loadArticles
             val latest = _state.value ?: UiState()
             if (list == null) {
                 _state.value = latest.copy(loading = false, error = error)
@@ -82,12 +84,15 @@ class HubFeedViewModel(app: Application) : AndroidViewModel(app) {
     fun loadMore() {
         val current = _state.value ?: UiState()
         if (current.loading || current.loadingMore || current.endReached) return
+        val generation = requestGeneration
         _state.value = current.copy(loadingMore = true, error = null)
         repository.loadArticles(
             current.selectedCategory,
             offset,
             PAGE_SIZE,
         ) { list, error ->
+            // A refresh that started after this request owns the state now.
+            if (isStale(generation)) return@loadArticles
             val latest = _state.value ?: UiState()
             if (list == null) {
                 _state.value = latest.copy(
@@ -126,13 +131,27 @@ class HubFeedViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = current.copy(loadMoreFailedMessage = null)
     }
 
-    private fun loadCategories() {
+    private fun loadCategories(generation: Int) {
         repository.loadCategories { categories, _ ->
-            if (categories == null) return@loadCategories
+            if (categories == null || isStale(generation)) return@loadCategories
             val latest = _state.value ?: UiState()
             _state.value = latest.copy(categories = categories)
         }
     }
+
+    /**
+     * Bumped on every refresh. Responses carry the generation they were started
+     * with, so a slow category switch or a stale "load more" cannot overwrite a
+     * newer result.
+     */
+    private var requestGeneration = 0
+
+    private fun beginRequest(): Int {
+        requestGeneration += 1
+        return requestGeneration
+    }
+
+    private fun isStale(generation: Int): Boolean = generation != requestGeneration
 
     private fun updateLocal(id: Int, transform: (HubArticle) -> HubArticle) {
         val current = _state.value ?: return

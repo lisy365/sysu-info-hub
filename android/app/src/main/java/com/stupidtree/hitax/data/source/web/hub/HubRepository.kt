@@ -158,7 +158,14 @@ class HubRepository private constructor(context: Context) {
                     if (!response.isSuccessful || body == null ||
                         body.accessToken.isBlank()
                     ) {
-                        onResult(false, httpMessage(response.code()))
+                        // A 404 here almost always means the server predates the
+                        // device-token endpoint; say so instead of "内容不存在".
+                        val message = if (response.code() == 404) {
+                            "服务器未部署设备令牌接口（404）"
+                        } else {
+                            httpMessage(response.code())
+                        }
+                        onResult(false, message)
                         return
                     }
                     store.saveToken(

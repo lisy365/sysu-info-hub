@@ -84,8 +84,13 @@ class HubFeedActivity : BaseActivity<HubFeedViewModel, ActivityHubFeedBinding>()
             getString(R.string.hub_load_failed, it)
         } ?: getString(R.string.hub_empty)
 
-        if (state.loadMoreFailedMessage != null) {
-            Toast.makeText(this, state.loadMoreFailedMessage, Toast.LENGTH_SHORT).show()
+        val loadMoreError = state.loadMoreFailedMessage
+        if (loadMoreError != null) {
+            Toast.makeText(
+                this,
+                getString(R.string.hub_load_more_failed, loadMoreError),
+                Toast.LENGTH_SHORT,
+            ).show()
             viewModel.clearLoadMoreError()
         }
 
