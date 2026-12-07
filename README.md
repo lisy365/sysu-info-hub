@@ -86,7 +86,7 @@ docker compose up --build
 | GET | `/health` | 无 | 健康检查 |
 | POST | `/api/v1/auth/token` | 无 | 前端登录占位接口，当前返回 `501` |
 | GET | `/api/v1/auth/me` | Bearer JWT | 返回已验证的 JWT claims，暂不查用户表 |
-| POST | `/api/v1/ingest/articles` | `X-API-Key` | 批量上报条目，`(source_id, external_id)` 幂等 |
+| POST | `/api/v1/ingest/batch` | `X-API-Key` | 批量上报条目，`(source_id, external_id)` 幂等 |
 | GET | `/api/v1/sync/changes` | 无 | 拉取 `since` 之后新增或变化的条目 |
 | GET | `/api/v1/articles` | 无 | 分页查询，可按 `source_id` / `status` 过滤 |
 | GET | `/api/v1/articles/{id}` | 无 | 查询单个条目 |
@@ -95,7 +95,7 @@ docker compose up --build
 ### 采集代理上报
 
 ```bash
-curl -X POST http://127.0.0.1:8000/api/v1/ingest/articles \
+curl -X POST http://127.0.0.1:8000/api/v1/ingest/batch \
   -H "Content-Type: application/json" \
   -H "X-API-Key: dev-agent-key-change-me" \
   -d '{
@@ -116,11 +116,14 @@ curl -X POST http://127.0.0.1:8000/api/v1/ingest/articles \
 响应示例：
 
 ```json
-{"received": 1, "created": 1, "duplicates": 0}
+{"inserted": 1, "skipped": 0}
 ```
 
-- 重复上报返回 `created: 0, duplicates: 1`，不会覆盖已有状态。
-- 同一批次内的重复 `(source_id, external_id)` 也会被合并。
+- 幂等键是 `(source_id, external_id)`，由数据库唯一约束保证。重复上报返回 `inserted: 0, skipped: 1`。
+- 重复条目**不会被更新**：重试上报不得覆盖已有行，否则会把已经标记的状态和 `updated_at` 游标重置。
+- 同一批次内的重复键也会被合并，`inserted + skipped` 恒等于本批 `entries` 条数。
+- 并发重试安全：插入走唯一约束 + `ON CONFLICT DO NOTHING`，不存在"先查询再写入"的竞态。
+- 新条目插入时 `created_at` 与 `updated_at` 都取当前时间（同一批次共用同一时刻）。
 - 全局 API Key 由逗号分隔的 `AGENT_API_KEYS` 配置；生产环境务必替换 `.env.example` 中的开发值。
 
 ### 增量同步
@@ -129,10 +132,32 @@ curl -X POST http://127.0.0.1:8000/api/v1/ingest/articles \
 curl "http://127.0.0.1:8000/api/v1/sync/changes?since=2026-12-01T00:00:00Z&client_id=windows-agent-1"
 ```
 
-- `since` 必须是带时区的 ISO 8601 时间；如果不带时区会返回 `422`。
-- 返回 `items`、`server_time` 和 `next_since`。下一次轮询应使用上一次响应的 `next_since` 作为 `since`。
-- 游标在查询前捕获，并发写入可能导致少量重复，因此客户端应按条目 `id` 做 upsert，而不是直接插入。
-- 时间戳游标不保证 gapless；当前没有删除同步和分页。数据量上来后应引入 change-log 表与单调递增序号。
+- `since` **可选**：省略时返回全部文章与该客户端的全部状态；`client_id` 必填。
+- `since` 必须是带时区的 ISO 8601，不带时区返回 `422`。
+- 响应包含两组增量：
+  - `articles`：`updated_at > since` 的文章（`ArticleRead` 列表）。
+  - `article_states`：当前 `client_id` 名下 `updated_at > since` 的已读/收藏记录，字段为 `article_id`、`is_read`、`is_starred`、`updated_at`。
+- 比较用 **`updated_at`** 而不是 `created_at`，这样"标记已读/收藏"这类不修改 `articles` 行的变更也能同步出去。
+- 边界是**严格大于**：`updated_at` 恰好等于 `since` 的行不会返回。因此把上一次响应的 `server_time` 直接当作下次 `since` 不会重复收到同一批数据。
+- `server_time` 是查询前捕获的服务器时间，客户端应把它作为下次轮询的 `since`。
+- 状态按 `client_id` 隔离：只返回调用方自己的标记，不会泄露其他客户端的已读/收藏。
+- 并发写入可能导致少量重复，客户端应按条目 `id` 做 upsert；当前没有删除同步和分页。数据量上来后应引入 change-log 表与单调递增序号。
+
+`sync/changes` 响应形状：
+
+```json
+{
+  "client_id": "windows-agent-1",
+  "since": "2026-12-01T00:00:00Z",
+  "server_time": "2026-12-06T14:30:00Z",
+  "articles": [ /* ArticleRead */ ],
+  "article_states": [
+    {"article_id": 42, "is_read": true, "is_starred": false, "updated_at": "2026-12-06T14:29:00Z"}
+  ]
+}
+```
+
+> `article_states` 目前只由 `sync/changes` 读取，还没有写入端点（已读/收藏的设置接口尚未实现）。需要产品决策后再补。
 
 ## 数据库迁移
 
@@ -144,7 +169,7 @@ cd cloud
 
 - schema 的唯一变更入口是 Alembic migration，禁止手写 SQL 改表。
 - 修改 ORM 模型后，务必检查自动生成的 migration，再应用。
-- 当前初始迁移：`cloud/alembic/versions/0001_initial_schema.py`。
+- 当前迁移链：`0001_initial_schema.py`（articles）→ `0002_article_states.py`（article_states）。
 
 ## 配置
 
@@ -162,8 +187,9 @@ cd cloud
 ## 当前边界与下一步
 
 - `auth/token` 尚未接入用户表和密码校验，只保留了 Pydantic schema、响应模型与 JWT 工具；`auth/me` 可验证手工签发的 token。
-- `PATCH /articles/{id}/status` 目前未鉴权，接入用户登录后必须改为 JWT 保护。
-- `agent/` 仅预留职责边界，采集器、Windows 计划任务和上报重试尚未实现。
+- `PATCH /articles/{id}/status` 目前未鉴权，接入用户登录后必须改为 JWT 保护；该端点的 `status` 是全局标记，与按客户端隔离的 `article_states` 尚未打通。
+- `article_states` 只有读取路径（`sync/changes`），没有写入端点；设置已读/收藏的接口待产品决策后再补。
+- `agent/` 已提供可运行的采集代理骨架（`run.py` + `sync_client.py` + 两个 collector），但数据源仍是 `agent/fixtures/` 下的静态快照，真实抓取、登录态维护和 Windows 计划任务注册尚未实现；详见 [agent/README.md](agent/README.md)。
 - 前端尚未开始；CORS 已为本地 Vite 开发服务器预留。
 - 生产部署前应补充结构化日志、请求限流、密钥轮换和 change-log 同步机制。
 

@@ -1,10 +1,18 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from httpx import AsyncClient, Response
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.articles.models import Article, ArticleState
+from app.core.time import utc_now
 
 API_HEADERS = {"X-API-Key": "test-agent-key"}
+
+INGEST_PATH = "/api/v1/ingest/batch"
+SYNC_PATH = "/api/v1/sync/changes"
 
 
 def article_entry(
@@ -34,7 +42,73 @@ async def ingest(
     headers: dict[str, str] | None = None,
 ) -> Response:
     return await client.post(
-        "/api/v1/ingest/articles",
+        INGEST_PATH,
         json={"entries": entries},
         headers=API_HEADERS if headers is None else headers,
     )
+
+
+async def sync(
+    client: AsyncClient,
+    *,
+    client_id: str | None = "windows-1",
+    since: datetime | str | None = None,
+) -> Response:
+    """Call /sync/changes; ``client_id=None`` omits it to test the 422 path."""
+
+    params: dict[str, Any] = {}
+    if client_id is not None:
+        params["client_id"] = client_id
+    if isinstance(since, datetime):
+        params["since"] = since.isoformat()
+    elif since is not None:
+        params["since"] = since
+    return await client.get(SYNC_PATH, params=params)
+
+
+async def add_article(
+    session: AsyncSession,
+    external_id: str = "db-1",
+    *,
+    source_id: str = "campus-notice",
+    updated_at: datetime | None = None,
+    title: str | None = None,
+) -> Article:
+    """Insert an article directly, so a test can pin ``updated_at`` exactly."""
+
+    timestamp = updated_at or utc_now()
+    article = Article(
+        source_id=source_id,
+        external_id=external_id,
+        title=title or f"Notice {external_id}",
+        created_at=timestamp,
+        updated_at=timestamp,
+    )
+    session.add(article)
+    await session.commit()
+    await session.refresh(article)
+    return article
+
+
+async def add_state(
+    session: AsyncSession,
+    article_id: int,
+    *,
+    client_id: str = "windows-1",
+    is_read: bool = False,
+    is_starred: bool = False,
+    updated_at: datetime | None = None,
+) -> ArticleState:
+    """Insert an article_states row directly; there is no write endpoint yet."""
+
+    state = ArticleState(
+        client_id=client_id,
+        article_id=article_id,
+        is_read=is_read,
+        is_starred=is_starred,
+        updated_at=updated_at or utc_now(),
+    )
+    session.add(state)
+    await session.commit()
+    await session.refresh(state)
+    return state

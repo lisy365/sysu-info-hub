@@ -1,0 +1,37 @@
+# sysu-info-hub 采集代理配置
+#
+# 所有路径都相对于本文件所在目录（agent/），因此从任何工作目录启动都可以。
+
+# 云端地址。本地开发指向 FastAPI 默认端口。
+cloud_base_url: "http://127.0.0.1:8000"
+
+# 必须与云端 AGENT_API_KEYS 中的某一项一致（逗号分隔列表）。
+# 该默认值只用于本地开发，线上部署前必须替换。
+api_key: "dev-agent-key-change-me"
+
+# 每轮采集的间隔，单位分钟。支持小数（例如 0.5 = 30 秒，便于调试）。
+interval_minutes: 30
+
+# 上报端点。云端实际路由是 {API_V1_PREFIX}/ingest/batch，
+# 若云端将来改名，只需改这里，不用改代码。
+ingest_path: "/api/v1/ingest/batch"
+
+# 采集源列表。id 会成为条目的 source_id，必须匹配 ^[A-Za-z0-9][A-Za-z0-9._:-]*$
+# 且不超过 64 字符；id 同时作为云端去重的自然键之一，创建后不要随意修改。
+sources:
+  - id: campus-notice
+    name: 计算机学院通知公告
+    collector: campus_notice
+    enabled: true
+    options:
+      # 本地 mock HTML，相对本文件所在目录。
+      fixture: fixtures/campus_notice.html
+      # 用于把页面里的相对链接补成云端要求的绝对 URL。
+      base_url: "https://cse.sysu.edu.cn"
+
+  - id: wechat-rss
+    name: 学院公众号 RSS
+    collector: wechat_rss
+    enabled: true
+    options:
+      fixture: fixtures/wechat_rss.xml
