@@ -13,6 +13,32 @@ API_HEADERS = {"X-API-Key": "test-agent-key"}
 
 INGEST_PATH = "/api/v1/ingest/batch"
 SYNC_PATH = "/api/v1/sync/changes"
+DEVICE_PATH = "/api/v1/auth/device"
+
+
+async def device_token(
+    client: AsyncClient,
+    device_id: str = "test-device-0001",
+    *,
+    platform: str = "android",
+    app_version: str = "1.0.7",
+) -> str:
+    """Register a device and return its bearer token."""
+
+    response = await client.post(
+        DEVICE_PATH,
+        json={
+            "device_id": device_id,
+            "platform": platform,
+            "app_version": app_version,
+        },
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["access_token"]
+
+
+def auth_headers(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
 
 
 def article_entry(

@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import (  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from app.articles.models import Article, ArticleState  # noqa: E402,F401
+from app.auth.models import Device  # noqa: E402,F401
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_session  # noqa: E402
 from app.main import app  # noqa: E402

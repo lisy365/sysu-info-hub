@@ -9,6 +9,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app.articles import models as articles_models  # noqa: F401
+from app.auth import models as auth_models  # noqa: F401
 from app.core.config import get_settings
 from app.db.base import Base
 from app.ingest import models as ingest_models  # noqa: F401
