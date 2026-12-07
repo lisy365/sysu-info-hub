@@ -6,6 +6,7 @@ import androidx.fragment.app.FragmentActivity
 import com.stupidtree.hitax.R
 import com.stupidtree.hitax.ui.about.ActivityAbout
 import com.stupidtree.hitax.ui.crawler.CrawlerFragment
+import com.stupidtree.hitax.ui.feed.HubFeedActivity
 import com.stupidtree.hitax.ui.resource.ResourceBrowserFragment
 import com.stupidtree.hitax.ui.settings.PopUpThemePicker
 import com.stupidtree.hitax.ui.settings.FragmentNotificationSettings
@@ -106,6 +107,16 @@ object ToolRegistry {
             group = Group.STUDY,
             factory = { ResourceBrowserFragment() }
         ),
+        // sysu-info-hub：云端聚合的教务部 / 学院通知（独立于本机爬虫）
+        Launcher(
+            id = "hub_feed",
+            nameRes = R.string.hub_tool_name,
+            descRes = R.string.hub_tool_desc,
+            iconRes = R.drawable.ic_bc_news,
+            group = Group.STUDY
+        ) { context, _ ->
+            ActivityUtils.startActivity(context, HubFeedActivity::class.java)
+        },
         Launcher(
             id = "timetable_manager",
             nameRes = R.string.tool_timetable_manager_name,

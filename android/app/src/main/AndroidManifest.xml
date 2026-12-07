@@ -145,6 +145,9 @@
         <!-- v1.0.7：爬取资料浏览（培养方案 / 教学大纲） -->
         <activity android:name=".ui.resource.ResourceBrowserActivity" />
         <activity android:name=".ui.about.ActivityAbout" />
+        <!-- 校园信息：sysu-info-hub 云端信息流（小工具 → 校园信息） -->
+        <activity android:name=".ui.feed.HubFeedActivity" />
+        <activity android:name=".ui.feed.HubArticleActivity" />
         <activity android:name=".ui.news.lecture.ActivityLecture" />
         <activity android:name=".ui.news.NewsDetailActivity" />
     </application>

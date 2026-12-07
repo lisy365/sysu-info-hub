@@ -17,6 +17,10 @@ android {
         versionCode 1000700
         versionName "1.0.7"
 
+        // 「校园信息」使用的云端地址；release 构建可用 -PhubBaseUrl=https://... 覆盖。
+        def hubBaseUrl = project.findProperty("hubBaseUrl") ?: "http://8.138.242.92/"
+        buildConfigField "String", "HUB_BASE_URL", "\"${hubBaseUrl}\""
+
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         javaCompileOptions {
             annotationProcessorOptions {
