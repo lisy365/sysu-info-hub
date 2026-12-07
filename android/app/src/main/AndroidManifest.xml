@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- 提醒通知：Android 13+ 需要运行时授权；精确闹钟在 Android 12+ 可选（被拒绝时自动降级为非精确） -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 后台保活：前台服务 + 提醒送达期间的短时唤醒锁 -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <application
+        android:name=".HApplication"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:requestLegacyExternalStorage="true"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme"
+        android:usesCleartextTraffic="true">
+
+        <!-- 课程 / 日程 / 待办提醒 -->
+        <receiver
+            android:name=".utils.AlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.stupidtree.hitax.action.REMIND" />
+                <action android:name="com.stupidtree.hitax.action.RESCHEDULE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 开机 / 应用更新 / 系统时间与时区变化 / 精确闹钟权限变化后恢复提醒排期 -->
+        <receiver
+            android:name=".utils.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 后台保活前台服务（用户在「通知提醒」中开启后常驻） -->
+        <service
+            android:name=".utils.KeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="keep_reminder_schedule_alive" />
+        </service>
+
+        <receiver
+            android:name=".ui.widgets.today.normal.TodayWidget"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.stupidtree.hita.WIDGET_EVENT_CLICK" />
+                <action android:name="com.stupidtree.hita.WIDGET_EVENT_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/today_widget_info" />
+        </receiver>
+        <service
+            android:name=".ui.widgets.today.ListWidgetService"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <receiver
+            android:name=".ui.widgets.today.slim.TodayWidgetSlim"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.stupidtree.hita.WIDGET_EVENT_CLICK2" />
+                <action android:name="com.stupidtree.hita.WIDGET_EVENT_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/today_slim_widget_info" />
+        </receiver>
+
+        <activity
+            android:name=".ui.main.MainActivity"
+            android:launchMode="singleTop" />
+        <activity android:name=".ui.timetable.manager.TimetableManagerActivity" />
+        <activity android:name=".ui.subject.SubjectActivity" />
+        <activity android:name=".ui.welcome.WelcomeActivity" />
+        <activity android:name=".ui.myprofile.MyProfileActivity" />
+        <activity android:name=".ui.timetable.detail.TimetableDetailActivity" />
+        <activity
+            android:name=".ui.ActivitySplash"
+            android:exported="true"
+            android:theme="@style/SplashTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".ui.teacher.ActivityTeacherOfficial" />
+        <activity
+            android:name=".ui.search.SearchActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustPan">
+            <tools:validation testUrl="http://hita.store/search" />
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="hita.store"
+                    android:pathPrefix="/search"
+                    android:scheme="http" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".ui.eas.score.ScoreInquiryActivity" />
+        <activity android:name=".ui.eas.imp.ImportTimetableActivity" />
+        <activity android:name=".ui.eas.classroom.EmptyClassroomActivity" />
+        <activity android:name=".ui.profile.ProfileActivity" />
+        <activity android:name=".ui.eas.exam.ExamActivity" />
+        <activity android:name=".ui.task.TaskManagerActivity" />
+        <!-- v1.0.5：教务信息爬取（v1.0.7：主入口改为小工具内嵌，这里保留独立页） -->
+        <activity
+            android:name=".ui.crawler.CrawlerActivity"
+            android:windowSoftInputMode="adjustResize" />
+        <!-- v1.0.7：爬取资料浏览（培养方案 / 教学大纲） -->
+        <activity android:name=".ui.resource.ResourceBrowserActivity" />
+        <activity android:name=".ui.about.ActivityAbout" />
+        <activity android:name=".ui.news.lecture.ActivityLecture" />
+        <activity android:name=".ui.news.NewsDetailActivity" />
+    </application>
+
+</manifest>
