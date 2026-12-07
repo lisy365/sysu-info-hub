@@ -43,3 +43,6 @@ Thumbs.db
 
 # Node (reserved for a future frontend)
 node_modules/
+
+# Local end-to-end scratch (uvicorn logs + sqlite db)
+cloud/.e2e/
