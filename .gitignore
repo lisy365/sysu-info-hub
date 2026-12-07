@@ -4,6 +4,9 @@
 !.env.example
 !**/.env.example
 
+# Server deploy keys / known_hosts（生产访问凭据，绝不可提交）
+.deploy-keys/
+
 # Python
 __pycache__/
 *.py[cod]

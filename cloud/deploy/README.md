@@ -605,6 +605,8 @@ curl -sS -X POST http://<公网IP>/api/v1/ingest/batch \
 
 再发一次同样的请求，应返回 `{"inserted":0,"skipped":1}` —— 这同时验证了 `(source_id, external_id)` 幂等约束在 PostgreSQL 上确实生效。
 
+> **端点与响应形状随分支不同**：上面的 `/api/v1/ingest/batch` 来自 `feat/ingest-sync-and-agent` 分支。`main` 分支上的端点是 `/api/v1/ingest/articles`，响应模型为 `{"received":1,"created":1,"duplicates":0}`（重复投递时 `created:0, duplicates:1`）。冒烟前先用 `curl -s http://127.0.0.1:8000/openapi.json` 确认实际路由。
+
 不带 key 的负向验证（应为 401/403）：
 
 ```bash
@@ -695,6 +697,7 @@ sudo systemctl restart sysu-info-hub
 | `systemctl status` 显示 `code=exited, status=203/EXEC` | `ExecStart` 路径不对，或 venv 没建 | `ls -l /opt/sysu-info-hub/.venv/bin/uvicorn` |
 | `status=200/CHDIR` | `WorkingDirectory` 不存在 | 确认 `/opt/sysu-info-hub/cloud` |
 | 服务 `active` 但 `curl` 返回 500 | 没跑迁移，或 `.env` 路径错落到 SQLite | 看 journal；跑第 6 节自检脚本 |
+| 所有 DB 查询 500，journal 报 `PermissionError: ... '/home/<user>/.postgresql/postgresql.key'` | unit 里 `ProtectHome=true` 让家目录不可 stat，asyncpg 探测客户端证书路径时得到 EACCES 而非 ENOENT | 改为 `ProtectHome=read-only`，`daemon-reload` + `restart` |
 | 启动报 `DATABASE_URL must use an async driver` | 写成了 `postgresql://` | 改成 `postgresql+asyncpg://` |
 | 启动报 `password authentication failed` | 密码含未转义字符，或角色没建对 | 用 `token_urlsafe` 重生成密码；`psql` 手测第 5.3 步 |
 | 启动报 `permission denied for schema public` | 库属主不是 `sysu` | `ALTER DATABASE sysu_info_hub OWNER TO sysu;` 后重跑迁移 |
