@@ -15,21 +15,31 @@ router = APIRouter(prefix="/sync", tags=["sync"])
 @router.get(
     "/changes",
     response_model=SyncChangesResponse,
-    summary="Pull articles created or changed since a timestamp",
+    summary="Pull articles and client state changed since a timestamp",
 )
 async def pull_changes(
     session: SessionDep,
-    since: Annotated[
-        AwareDatetime,
-        Query(description="ISO 8601 timestamp with timezone, e.g. 2026-01-01T00:00:00Z"),
-    ],
     client_id: Annotated[
         str,
         Query(
             min_length=1,
             max_length=128,
-            description="Stable client identifier for diagnostics and future cursors.",
+            description=(
+                "Stable client identifier. Only this client's article_states "
+                "are returned."
+            ),
         ),
     ],
+    since: Annotated[
+        AwareDatetime | None,
+        Query(
+            description=(
+                "ISO 8601 timestamp with timezone. Omit it to receive every "
+                "article and state that exists."
+            ),
+        ),
+    ] = None,
 ) -> SyncChangesResponse:
+    """Return articles and this client's state rows updated after ``since``."""
+
     return await get_changes(session, since=since, client_id=client_id)

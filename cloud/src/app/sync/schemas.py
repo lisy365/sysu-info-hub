@@ -2,21 +2,41 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.articles.schemas import ArticleRead
 
 
+class ArticleStateChange(BaseModel):
+    """One read/starred change belonging to the requesting client."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    article_id: int
+    is_read: bool
+    is_starred: bool
+    updated_at: datetime
+
+
 class SyncChangesResponse(BaseModel):
+    """Two delta streams plus the cursor to send back as the next ``since``."""
+
     client_id: str
-    since: datetime
+    since: datetime | None = Field(
+        description="Echo of the requested cursor; null when it was omitted.",
+    )
     server_time: datetime = Field(
-        description="Cursor captured before the query. Use next_since for the next poll."
-    )
-    next_since: datetime = Field(
         description=(
-            "Pass this value as the next 'since'. Concurrent writes can cause "
-            "duplicate items, so clients should upsert by article id."
-        )
+            "Server clock captured before the queries. Clients pass this value "
+            "back as 'since' on the next poll."
+        ),
     )
-    items: list[ArticleRead]
+    articles: list[ArticleRead] = Field(
+        description="Articles whose updated_at is strictly greater than 'since'.",
+    )
+    article_states: list[ArticleStateChange] = Field(
+        description=(
+            "Read/starred rows of the requesting client whose updated_at is "
+            "strictly greater than 'since'."
+        ),
+    )

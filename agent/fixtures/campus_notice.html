@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>通知公告 - 中山大学计算机学院</title>
+</head>
+<body>
+  <!--
+    Mock snapshot used by collectors/campus_notice.py.
+    It mimics the notice list of a SYSU college site so the parser can be
+    developed offline. Keep the notice-item / notice-title / notice-date
+    classes in sync with the selectors in campus_notice.py.
+  -->
+  <div class="header">
+    <a class="logo" href="/">中山大学计算机学院</a>
+    <ul class="nav">
+      <li class="nav-item"><a href="/index.htm">首页</a></li>
+      <li class="nav-item"><a href="/news.htm">学院新闻</a></li>
+      <li class="nav-item"><a href="/notice.htm">通知公告</a></li>
+    </ul>
+  </div>
+
+  <div class="main">
+    <h1 class="page-title">通知公告</h1>
+    <ul class="notice-list">
+      <li class="notice-item">
+        <a class="notice-title" href="/info/1042/11234.htm">关于2026-2027学年第二学期选课工作的通知</a>
+        <span class="notice-date">2026-11-28</span>
+      </li>
+      <li class="notice-item">
+        <a class="notice-title" href="/info/1042/11230.htm">关于开展2026年“挑战杯”院内选拔赛的通知</a>
+        <span class="notice-date">2026-11-27</span>
+      </li>
+      <li class="notice-item" data-category="志愿">
+        <a class="notice-title" href="/info/1042/11225.htm">计算机学院图书馆志愿服务岗招募公告</a>
+        <span class="notice-date">2026-11-26</span>
+      </li>
+      <li class="notice-item">
+        <a class="notice-title" href="/info/1042/11219.htm">关于2026年下半年全国大学英语四六级考试报名的通知</a>
+        <span class="notice-date">2026-11-25</span>
+      </li>
+      <li class="notice-item">
+        <a class="notice-title" href="/info/1042/11208.htm">关于开展2026学年秋季学期<strong>教学检查</strong>的通知</a>
+        <span class="notice-date">2026/11/20</span>
+      </li>
+      <li class="notice-item">
+        <a class="notice-title" href="/info/1042/11197.htm">关于调整2026级本科课程表及上课地点的补充说明</a>
+        <span class="notice-date">2026年11月18日 09:30</span>
+      </li>
+      <li class="notice-item">
+        <a class="notice-title" href="/info/1042/11188.htm">学院办公室关于2026年冬季学期值班安排的通用通知</a>
+        <span class="notice-date">2026-11-12</span>
+      </li>
+      <li class="notice-item">
+        <!-- Deliberately empty title: the parser must skip this row. -->
+        <a class="notice-title" href="/info/1042/11180.htm"> </a>
+        <span class="notice-date">2026-11-10</span>
+      </li>
+    </ul>
+
+    <div class="pager">
+      <a href="/notice.htm?page=2">下一页</a>
+    </div>
+  </div>
+</body>
+</html>

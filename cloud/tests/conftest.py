@@ -16,42 +16,70 @@ os.environ["ENVIRONMENT"] = "test"
 
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 from sqlalchemy.ext.asyncio import (  # noqa: E402
+    AsyncEngine,
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
-from app.articles.models import Article  # noqa: E402,F401
+from app.articles.models import Article, ArticleState  # noqa: E402,F401
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_session  # noqa: E402
 from app.main import app  # noqa: E402
 
 
 @pytest_asyncio.fixture
-async def client() -> AsyncIterator[AsyncClient]:
-    """Provide an HTTP client backed by a fresh in-memory SQLite database."""
+async def engine() -> AsyncIterator[AsyncEngine]:
+    """A fresh in-memory SQLite database per test, built from ORM metadata."""
 
-    engine = create_async_engine(
+    test_engine = create_async_engine(
         "sqlite+aiosqlite:///:memory:",
         poolclass=StaticPool,
     )
-    session_factory = async_sessionmaker(
+    async with test_engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+
+    try:
+        yield test_engine
+    finally:
+        await test_engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def session_factory(
+    engine: AsyncEngine,
+) -> async_sessionmaker[AsyncSession]:
+    return async_sessionmaker(
         bind=engine,
         class_=AsyncSession,
         expire_on_commit=False,
         autoflush=False,
     )
 
-    async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
+
+@pytest_asyncio.fixture
+async def session(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> AsyncIterator[AsyncSession]:
+    """A session for arranging fixtures (article_states have no write endpoint)."""
+
+    async with session_factory() as test_session:
+        yield test_session
+
+
+@pytest_asyncio.fixture
+async def client(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> AsyncIterator[AsyncClient]:
+    """An HTTP client whose request sessions share the test database."""
 
     async def override_get_session() -> AsyncIterator[AsyncSession]:
-        async with session_factory() as session:
+        async with session_factory() as request_session:
             try:
-                yield session
+                yield request_session
             except Exception:
-                await session.rollback()
+                await request_session.rollback()
                 raise
 
     app.dependency_overrides[get_session] = override_get_session
@@ -64,4 +92,3 @@ async def client() -> AsyncIterator[AsyncClient]:
             yield test_client
     finally:
         app.dependency_overrides.pop(get_session, None)
-        await engine.dispose()

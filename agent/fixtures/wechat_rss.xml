@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Mock RSS 2.0 feed used by collectors/wechat_rss.py.
+  It stands in for a WeChat public-account feed exported through an RSS bridge,
+  so the parser can be exercised without network access.
+-->
+<rss version="2.0">
+  <channel>
+    <title>中山大学计算机学院 · 公众号</title>
+    <link>https://mp.weixin.qq.com/</link>
+    <description>学院官方公众号文章同步</description>
+    <language>zh-CN</language>
+
+    <item>
+      <title>2026年ACM-ICPC 校内选拔赛开始报名</title>
+      <link>https://mp.weixin.qq.com/s/acm-selection-2026</link>
+      <guid isPermaLink="false">wx-2026-acm-0001</guid>
+      <category>竞赛</category>
+      <pubDate>Sat, 28 Nov 2026 10:30:00 +0800</pubDate>
+      <description><![CDATA[<p>面向全院本科生，报名截止至<strong>12月10日</strong>。</p><p>请加入赛事交流群获取题库与训练安排。</p>]]></description>
+    </item>
+
+    <item>
+      <title>关于2026学年秋季学期期末考试安排的通知</title>
+      <link>https://mp.weixin.qq.com/s/final-exam-2026</link>
+      <guid isPermaLink="false">wx-2026-exam-0002</guid>
+      <pubDate>Fri, 27 Nov 2026 16:05:00 +0800</pubDate>
+      <description>考试周自1月5日开始，具体场次见教务系统。请同学们提前查看考场与座位号。</description>
+    </item>
+
+    <item>
+      <title>校园开放日志愿者招募</title>
+      <link>https://mp.weixin.qq.com/s/open-day-volunteer</link>
+      <guid isPermaLink="false">wx-2026-volunteer-0003</guid>
+      <category>志愿</category>
+      <pubDate>Thu, 26 Nov 2026 09:00:00 GMT</pubDate>
+      <description>招募50名志愿者参与12月校园开放日接待工作，服务时长计入志愿时。</description>
+    </item>
+
+    <item>
+      <title>图书馆冬季开放时间调整</title>
+      <link>https://mp.weixin.qq.com/s/library-hours</link>
+      <!-- No <guid>: the parser must fall back to the link for external_id. -->
+      <pubDate>Wed, 25 Nov 2026 18:45:00 +0800</pubDate>
+      <description>自12月起，东校园图书馆周末开放时间调整为 9:00-21:00。</description>
+    </item>
+
+    <item>
+      <title>关于调整2026级新生课表的补充通知</title>
+      <link>https://mp.weixin.qq.com/s/timetable-update</link>
+      <guid isPermaLink="false">wx-2026-timetable-0005</guid>
+      <!-- No <category>: the parser must infer "课表" from the title. -->
+      <pubDate>Tue, 24 Nov 2026 08:15:00 +0800</pubDate>
+      <description>部分课程上课地点变更，请以教务系统最新课表为准。</description>
+    </item>
+
+    <item>
+      <title>一条没有发布时间的旧闻（用于验证容错）</title>
+      <link>https://mp.weixin.qq.com/s/no-date</link>
+      <guid isPermaLink="false">wx-2026-nodate-0006</guid>
+      <description>缺少 pubDate 的条目仍应上报，published_at 为 null。</description>
+    </item>
+  </channel>
+</rss>

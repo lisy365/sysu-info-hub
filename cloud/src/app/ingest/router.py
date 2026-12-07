@@ -13,7 +13,7 @@ router = APIRouter(prefix="/ingest", tags=["ingest"])
 
 
 @router.post(
-    "/articles",
+    "/batch",
     response_model=IngestBatchResponse,
     summary="Ingest a batch of articles (agent only)",
     responses={
@@ -25,6 +25,6 @@ async def ingest_articles(
     session: SessionDep,
     _: Annotated[str, Depends(require_api_key)],
 ) -> IngestBatchResponse:
-    """Upsert entries idempotently by (source_id, external_id)."""
+    """Insert unseen entries idempotently by (source_id, external_id)."""
 
     return await ingest_batch(session, payload)

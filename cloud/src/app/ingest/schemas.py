@@ -40,6 +40,13 @@ class IngestBatchRequest(BaseModel):
 
 
 class IngestBatchResponse(BaseModel):
-    received: int = Field(ge=0)
-    created: int = Field(ge=0)
-    duplicates: int = Field(ge=0)
+    """Outcome of one batch; ``inserted + skipped == len(entries)``."""
+
+    inserted: int = Field(
+        ge=0,
+        description="Entries that did not exist and were inserted.",
+    )
+    skipped: int = Field(
+        ge=0,
+        description="Entries whose (source_id, external_id) already existed.",
+    )
