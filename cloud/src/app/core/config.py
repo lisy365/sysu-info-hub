@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr = SecretStr("dev-only-change-me-to-a-long-random-value")
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = Field(default=1440, gt=0)
+    device_token_expire_minutes: int = Field(default=525_600, gt=0, le=5_256_000)
 
     @field_validator("api_v1_prefix")
     @classmethod

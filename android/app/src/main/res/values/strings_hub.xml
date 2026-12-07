@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 「校园信息」入口（小工具） -->
+    <string name="hub_tool_name">校园信息</string>
+    <string name="hub_tool_desc">教务部与学院通知，云端聚合</string>
+
+    <string name="hub_feed_title">校园信息</string>
+    <string name="hub_article_title">详情</string>
+
+    <string name="hub_empty">暂无内容，下拉刷新试试</string>
+    <string name="hub_load_failed">加载失败：%1$s</string>
+    <string name="hub_load_more_failed">加载更多失败：%1$s</string>
+
+    <string name="hub_action_refresh">刷新</string>
+    <string name="hub_action_server">服务器地址</string>
+    <string name="hub_server_title">云端服务地址</string>
+    <string name="hub_server_hint">http://主机名或IP:端口/</string>
+    <string name="hub_server_reset">恢复默认</string>
+    <string name="hub_server_saved">已保存，正在刷新</string>
+
+    <string name="hub_category_all">全部</string>
+
+    <string name="hub_open_source">打开原文</string>
+    <string name="hub_star">收藏</string>
+    <string name="hub_unstar">取消收藏</string>
+    <string name="hub_no_content">暂未获取到正文，可打开原文查看。</string>
+    <string name="hub_no_url">该条目没有原文链接</string>
+    <string name="hub_open_failed">无法打开原文</string>
+</resources>

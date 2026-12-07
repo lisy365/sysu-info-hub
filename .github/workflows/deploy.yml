@@ -1,0 +1,159 @@
+name: Deploy production
+
+on:
+  push:
+    branches:
+      - main
+    # Android-only or docs-only changes must not restart production. The server
+    # only consumes cloud/, agent/ and requirements/.
+    paths-ignore:
+      - "android/**"
+      - "docs/**"
+      - "**/*.md"
+      - ".github/workflows/ci-*.yml"
+
+permissions:
+  contents: read
+
+# Production must never have two deploys racing each other. Do not cancel a
+# run mid-flight: a half-applied migration or restart is worse than waiting.
+concurrency:
+  group: sysu-info-hub-production
+  cancel-in-progress: false
+
+env:
+  APP_DIR: /opt/sysu-info-hub
+  # Fail instead of hanging if the deploy key / credential helper is missing.
+  GIT_TERMINAL_PROMPT: "0"
+
+jobs:
+  deploy:
+    name: Deploy to sysu-cloud
+    runs-on: [self-hosted, Linux, sysu-cloud]
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Preflight checks
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Runner:     $(id -un)@$(hostname)"
+          echo "Deploy dir: $APP_DIR"
+
+          # The deploy tree and venv belong to sysuhub. Running the job as root
+          # would create root-owned files and break the service on the next start.
+          if [ "$(id -un)" != "sysuhub" ]; then
+            echo "::error::Runner must execute as sysuhub, not $(id -un). See deploy/RUNNER_SETUP.md."
+            exit 1
+          fi
+
+          if [ ! -d "$APP_DIR/.git" ]; then
+            echo "::error::$APP_DIR is not a git checkout."
+            exit 1
+          fi
+
+          if [ ! -f "$APP_DIR/.env" ]; then
+            echo "::error::$APP_DIR/.env is missing."
+            exit 1
+          fi
+
+          if [ ! -x "$APP_DIR/.venv/bin/python" ]; then
+            echo "::error::$APP_DIR/.venv/bin/python is missing or not executable."
+            exit 1
+          fi
+
+          # Catch a missing sudoers rule before git/pip/migrations touch the tree.
+          # systemctl status exits 3 when the unit is inactive; that is still a
+          # successful authorization check for our purposes.
+          set +e
+          sudo -n systemctl status sysu-info-hub --no-pager >/dev/null 2>&1
+          sudo_rc=$?
+          set -e
+          if [ "$sudo_rc" -ne 0 ] && [ "$sudo_rc" -ne 3 ]; then
+            echo "::error::Passwordless sudo for systemctl status/restart is missing. See deploy/RUNNER_SETUP.md."
+            exit 1
+          fi
+
+          branch="$(git -C "$APP_DIR" rev-parse --abbrev-ref HEAD)"
+          if [ "$branch" != "main" ]; then
+            echo "::error::$APP_DIR is on '$branch', expected 'main'."
+            exit 1
+          fi
+
+          if ! dirty="$(git -C "$APP_DIR" status --porcelain)"; then
+            echo "::error::Cannot read git status in $APP_DIR as $(id -un). Check ownership."
+            exit 1
+          fi
+
+          if [ -n "$dirty" ]; then
+            echo "::error::$APP_DIR has uncommitted changes:"
+            printf '%s\n' "$dirty"
+            exit 1
+          fi
+
+          echo "Current commit: $(git -C "$APP_DIR" rev-parse --short HEAD)"
+          echo "Origin:         $(git -C "$APP_DIR" remote get-url origin)"
+          echo ".env:           $(stat -c '%U:%G %a' "$APP_DIR/.env")"
+
+      - name: Pull origin/main
+        shell: bash
+        working-directory: /opt/sysu-info-hub
+        run: |
+          set -euo pipefail
+          git pull --ff-only origin main
+          echo "Now at $(git rev-parse --short HEAD)"
+
+      - name: Install Python dependencies
+        shell: bash
+        working-directory: /opt/sysu-info-hub
+        run: |
+          set -eo pipefail
+          source .venv/bin/activate
+          python -m pip install -r requirements/base.txt
+          python -c 'import sys; print(f"Python {sys.version.split()[0]} ({sys.prefix})")'
+
+      - name: Apply Alembic migrations
+        shell: bash
+        working-directory: /opt/sysu-info-hub/cloud
+        run: |
+          set -euo pipefail
+          ../.venv/bin/alembic upgrade head
+          ../.venv/bin/alembic current
+
+      - name: Restart service
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo -n systemctl restart sysu-info-hub
+
+      - name: Wait for /health
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..10}; do
+            if curl -fsS --max-time 5 http://127.0.0.1:8000/health; then
+              echo
+              echo "Health check passed on attempt $attempt."
+              exit 0
+            fi
+            echo "Health check failed (attempt $attempt/10); retrying in 3s..."
+            sleep 3
+          done
+
+          echo "::error::sysu-info-hub did not become healthy after 10 attempts."
+          sudo -n systemctl status sysu-info-hub --no-pager | tail -n 40 || true
+          exit 1
+
+      - name: Show service status
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo -n systemctl status sysu-info-hub --no-pager | tail -n 25
