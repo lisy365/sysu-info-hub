@@ -3,18 +3,33 @@
 > 这份文档写给「下一次继续开发」的人（或 AI 助手）。读完它就能在这个环境里改代码、构建、测试、发版。
 > 最近的会话已经把环境、脚手架、发布链路全部搭好，**不要重新搭**。
 
+> ## 2026-12 单仓迁移说明（先读这一段）
+>
+> 本项目已合并进 `sysu-info-hub` 单仓，作为 `android/` 子目录维护，与 `cloud/`（FastAPI）、`agent/`
+> （校园网采集代理）同仓演进。因此本文里凡是写成 `sysu/...` 或 `C:\dshproject\hita\sysu` 的路径，
+> 现在都等价于仓库内的 `android/...`。
+>
+> - **构建**：先按第 2 节设好 JDK 17 / Android SDK 35 / `GRADLE_USER_HOME`，然后
+>   `cd android && .\gradlew.bat :app:assembleDebug`。沙箱内若 wrapper 下载 Gradle 被代理证书拦截，
+>   直接用本机 `gradle-8.7\bin\gradle.bat` 代替 `gradlew.bat`。
+> - **发布**：不再用 `_scratch` 下的 `gh_sync*.js` 把整个目录同步到独立仓库；改为在本仓打 tag、
+>   构建 release APK 后挂到 GitHub Release（`release/*.apk` 已 gitignore）。
+> - **新增的云端能力**：`app/src/main/java/com/stupidtree/hitax/data/source/web/hub/` 是对接
+>   `cloud/` 的「校园信息」客户端（设备令牌 + 文章列表/详情/已读收藏），入口在 `ui/tools/ToolRegistry.kt`。
+> - 本文其余章节（测试 harness、踩坑、版本历史）仍然有效。
+
 ---
 
 ## 1. 项目位置与技术栈
 
 | 项 | 值 |
 | --- | --- |
-| 项目源码 | `C:\dshproject\hita\sysu`（Android Studio 可直接打开） |
-| 包名 / 版本 | `com.stupidtree.hitax.yixian`，versionName `1.0.5`，versionCode `1000500` |
+| 项目源码 | 本仓库 `android/`（单仓迁移前位于 `C:\dshproject\hita\sysu`） |
+| 包名 / 版本 | `com.stupidtree.hitax.yixian`，versionName `1.0.7`，versionCode `1000700` |
 | 语言 / 构建 | Kotlin 1.9.20 + AGP 8.5.2 + Gradle 8.7 + JDK 17 |
 | SDK | compileSdk 35 / minSdk 23 / targetSdk 33 |
-| 仓库 | https://github.com/lisy365/yixian-timetable |
-| 发布产物 | 仓库内 `release/yixian-timetable-<tag>.apk` + GitHub Release 资产 |
+| 仓库 | 单仓 `sysu-info-hub` 的 `android/`；历史归档：<https://github.com/lisy365/yixian-timetable> |
+| 发布产物 | GitHub Release 资产（`release/*.apk` 不再入库） |
 | 版本快照（回滚用） | `C:\dshproject\hita\_versions\<tag>`，见第 9 节 |
 
 模块：`app`（主应用）、`component`、`style`、`sync`、`user`、`theta`（θ社区，入口已隐藏但保留代码）。

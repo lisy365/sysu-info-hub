@@ -7,6 +7,7 @@
 1. **每次修改后必须运行 `pytest` 或 `python -m compileall src/` 确认无语法错误**。
    - 云端改动：在 `cloud/` 下运行 `..\.venv\Scripts\python.exe -m pytest`（优先），或 `python -m compileall src/`。
    - 代理端改动：在 `agent/` 下运行对应的测试；若尚无测试，至少运行 `python -m compileall src/`。
+   - 安卓端改动：在 `android/` 下跑 `gradlew.bat :app:assembleDebug`（至少编译通过；有纯 JVM 测试时再加 `:app:testDebugUnitTest`）。**构建失败不得声称任务完成。**
    - 测试失败不得声称任务完成。
 2. **不要删除或覆盖 `.env` 文件**。
    - 只修改 `.env.example`；本地 `.env` 由开发者按需复制和填写。
@@ -46,6 +47,25 @@
 - 时间统一使用 UTC-aware `datetime`；对外时间戳使用 ISO 8601。
 - 敏感配置只从环境变量读取，禁止硬编码真实密钥。
 - 不要擅自扩大任务范围；需要产品决策或 GitHub 权限时先询问用户。
+
+## 安卓端（android/）
+
+逸仙课表是单仓里的独立 Gradle 工程，**与云端通过 HTTP API 解耦**，两边可以分别构建。
+
+- **构建/验证**：`cd android && .\gradlew.bat :app:assembleDebug`。需要 JDK 17 + Android SDK 35；
+  SDK 路径写在 `android/local.properties`（已 gitignore），不要提交。
+- **不改动既有功能**：课表、成绩、考试、提醒、小组件等是 App 的既有资产；新增能力优先走「加文件 + 注册表」，
+  例如新的小工具入口加在 `app/src/main/java/com/stupidtree/hitax/ui/tools/ToolRegistry.kt`，
+  不要顺手重构无关模块。
+- **Room 表结构变更**必须升 `AppDatabase` 版本并写 `Migration`（当前 version=2），同时在 `app/schemas/` 留新的 schema JSON。
+- **资源文件用编辑工具改，不要用 PowerShell 做文本替换**：本机 PowerShell 会把中文源码写成乱码（HANDOVER 第 13 条）。
+- **APK 与签名**：`release/*.apk` 不进 git，走 GitHub Release；`keystore/yixian.jks` 是公开的演示签名，
+  不得用于应用商店上架，也不要把新密钥提交进仓库。
+- **网络与隐私**：不得把教务 Cookie、NetID、密码上传到云端；云端接口只接受匿名设备令牌。
+  新增网络调用一律走 HTTPS（本地开发除外），并复用 `data/source/web/hub/` 里的 `HubRepository` 错误处理。
+- **版本号**：发版时同时改 `versionCode` / `versionName`，并在 `android/README.md` 的更新日志里记一笔。
+
+接口或客户端行为变更时，同步更新根 `README.md`、`android/README.md` 与 `.env.example`。
 
 ## 生产服务器（阿里云 ECS）
 

@@ -96,6 +96,19 @@
 
 提醒采用 **AlarmManager + 滚动窗口重排**：App 启动、导入课表、增删改日程与待办、修改提醒设置、开机、应用更新后都会重新扫描未来 7 天的事件并安排闹钟（Android 12+ 未授予精确闹钟权限时自动降级为非精确提醒，不会漏提醒）。
 
+### 校园信息（单仓新增，未发布）
+
+「小工具 → 校园信息」是从 [sysu-info-hub](../README.md) 云端拉取的通知聚合页，**不改变**上面列出的任何原有功能：
+
+- 列表：标题 / 来源 / 分类 / 日期 / 摘要，未读圆点，分类 Chip 筛选，下拉刷新，滑到底加载更多。
+- 详情：正文 + 「打开原文」+ 收藏；打开即自动标为已读（仅本设备）。
+- 身份：首次使用自动生成匿名 `device_id`，向 `POST /api/v1/auth/device` 换取一年期令牌；不需要账号密码，
+  也不会上传教务 Cookie。
+- 服务器地址：默认 `BuildConfig.HUB_BASE_URL`（`app/build.gradle`，release 可用 `-PhubBaseUrl=` 覆盖），
+  也可在列表页右上角菜单里修改。
+
+代码位置：`data/source/web/hub/`（`HubApi` / `HubRepository` / `HubTokenStore`）与 `ui/feed/`（列表、适配器、详情）。
+
 ---
 
 ## 作者的话
