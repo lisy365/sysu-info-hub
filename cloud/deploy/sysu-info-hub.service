@@ -1,0 +1,82 @@
+# sysu-info-hub — systemd unit 示例
+#
+# 安装位置（见 cloud/deploy/README.md 第 8 节）：
+#   sudo install -o root -g root -m 644 \
+#     /opt/sysu-info-hub/cloud/deploy/sysu-info-hub.service \
+#     /etc/systemd/system/sysu-info-hub.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now sysu-info-hub
+#   sudo systemctl status sysu-info-hub
+#
+# 前置条件：
+#   - 服务账号 sysuhub 已存在，且拥有 /opt/sysu-info-hub
+#   - /opt/sysu-info-hub/.venv 内已装好 requirements/base.txt
+#   - /opt/sysu-info-hub/.env 已按 .env.example 填好并 chmod 600
+#   - 已执行 alembic upgrade head（应用不会自动建表）
+
+[Unit]
+Description=sysu-info-hub FastAPI service (uvicorn)
+Documentation=https://github.com/lisy365/sysu-info-hub
+# PostgreSQL 在同机；network-online 保证启动时网络栈已就绪
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sysuhub
+Group=sysuhub
+
+# 应用代码在 <repo>/cloud，alembic.ini 与 src/ 的相对基准
+WorkingDirectory=/opt/sysu-info-hub/cloud
+
+# 不缓冲日志（直接进 journal），不写 .pyc
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+
+# 用 venv 内的绝对路径，不依赖 PATH。
+#   --app-dir src        : 代码位于 cloud/src/app
+#   --host 127.0.0.1     : 只监听回环，公网流量必须经过 Nginx
+#   --proxy-headers      : 采信 Nginx 的 X-Forwarded-*，用于真实客户端 IP
+#   --forwarded-allow-ips: 仅信任本机 Nginx，防止伪造头
+ExecStart=/opt/sysu-info-hub/.venv/bin/uvicorn app.main:app \
+    --app-dir src \
+    --host 127.0.0.1 \
+    --port 8000 \
+    --proxy-headers \
+    --forwarded-allow-ips 127.0.0.1
+
+# 任何原因退出都拉起，3 秒后重试
+Restart=always
+RestartSec=3
+
+# SIGINT 让 uvicorn 走优雅退出（会执行 lifespan 里的 engine.dispose()）
+KillSignal=SIGINT
+TimeoutStopSec=20
+
+# --- 安全硬化 -------------------------------------------------------
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+
+# 除下面声明可写的路径外，整个文件系统只读
+ProtectSystem=strict
+ReadWritePaths=/opt/sysu-info-hub
+
+# 应用不访问家目录，但**不能**用 true：
+# ProtectHome=true 会把 /home/<user> 挂成不可访问，asyncpg 在解析 DSN 时
+# 会 stat ~/.postgresql/postgresql.key，得到 EACCES 而非 ENOENT，
+# 导致每次建连抛 PermissionError（表现为所有查询 500）。
+# read-only 保留「不可写」的约束，同时让路径可见、stat 正常返回不存在。
+ProtectHome=read-only
+
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+# AF_UNIX 保留给名字解析/nscd
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

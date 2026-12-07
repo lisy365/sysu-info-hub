@@ -46,3 +46,13 @@
 - 时间统一使用 UTC-aware `datetime`；对外时间戳使用 ISO 8601。
 - 敏感配置只从环境变量读取，禁止硬编码真实密钥。
 - 不要擅自扩大任务范围；需要产品决策或 GitHub 权限时先询问用户。
+
+## 生产服务器（阿里云 ECS）
+
+- 主机 `8.138.242.92`，root 登录、仅密钥；完整手册见 [cloud/deploy/SERVER-RUNBOOK.md](cloud/deploy/SERVER-RUNBOOK.md)。
+- 统一入口：`scripts\remote.cmd run <本地脚本.sh>` 执行命令，`scripts\remote.cmd put <本地文件> <远端路径>` 上传文件。
+  - 本机 PowerShell 为 5.1 且 ExecutionPolicy=Restricted，**不要**用 `.ps1` 远程脚本；本地脚本必须用 LF 换行。
+- 私钥与 known_hosts 位于 `.deploy-keys/`（已 gitignore）：**禁止提交、禁止外传、禁止贴进对话**。
+- 生产变更纪律：先备份 `.env` 到 `/root/`；只允许 `alembic upgrade head`；改 nginx 前先 `nginx -t`；每次变更后必须验证 `/health` 与相关端点。
+- 线上 `/etc` 下的 unit 与站点文件必须与仓库 `cloud/deploy/` 中的源文件保持一致。
+- 排查优先只读命令；涉及 sshd、防火墙、安全组的改动必须先询问用户。
