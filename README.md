@@ -112,6 +112,16 @@ docker compose up --build
 
 > 当前 Nginx 只监听 80（HTTPS 段在配置文件里被注释）。安卓客户端默认地址是 HTTP，正式对外前应配好域名与证书，再把默认地址改成 `https://`。
 
+部署后可以用只读校验脚本确认新接口真的生效（不写入任何内容，可安全对生产执行）：
+
+```powershell
+$env:HUB_BASE_URL = "http://8.138.242.92"
+.\.venv\Scripts\python.exe scripts\verify_deploy.py
+```
+
+它依次检查 `/health`、`/api/v1/articles/sources`、匿名列表、设备注册、按设备已读状态与 `sync`；
+在还没部署新版本的服务器上会明确报出 `sources endpoint FAIL (422)` 与 `device registration FAIL (404)`。
+
 ## API 概览
 
 | 方法 | 路径 | 鉴权 | 说明 |
